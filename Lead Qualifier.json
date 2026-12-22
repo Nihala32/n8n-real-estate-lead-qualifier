@@ -1,0 +1,430 @@
+{
+  "name": "Lead Qualifier",
+  "nodes": [
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        296,
+        184
+      ],
+      "id": "7f6b84f2-e5a0-4aff-afb1-8d15987fce3d",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "VuTriv48FrZpbAH3",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "formTitle": "Property Enquiry",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Name"
+            },
+            {
+              "fieldLabel": "Phone"
+            },
+            {
+              "fieldLabel": "Message",
+              "fieldType": "textarea"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        -48
+      ],
+      "id": "04d5ff1d-42b4-4915-ae9e-df98d1608e2b",
+      "name": "Property Enquiry Form",
+      "webhookId": "06d50706-8fe5-4ae9-85d2-a60317ea36dc"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You read property enquiries for a Dubai real estate agency.\nExtract the details and reply with JSON only, using exactly these keys:\n{\n \"intent\": \"buy\" | \"rent\" | \"invest\" | \"unclear\",\n \"property_type\": string or null,\n \"bedrooms\": number or null,\n \"areas\": list of area names,\n \"budget_aed\": number or null (yearly rent for rentals),\n \"timeline_months\": number or null,\n \"payment\": \"cash\" | \"mortgage\" | \"unknown\",\n \"language\": \"English\" | \"Arabic\" | \"Other\",\n \"missing_info\": list of what the agent should still ask,\n \"follow_up_question\": one short, polite question asking for the most important missing information, or null if nothing is missing\n}\nUse null when the message does not say. Do not guess.\n\nMessage: {{ $json.Message }}",
+        "messages": {
+          "messageValues": []
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        224,
+        -48
+      ],
+      "id": "bb54b182-1f5e-4ddc-a892-dc0b355b5bfc",
+      "name": "AI: Extract Lead Details"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json.text;\nconst d = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));\nconst form = $('Property Enquiry Form').first().json;\n\nlet score = 0;\nif (d.budget_aed) score += 30;\nif (d.timeline_months !== null && d.timeline_months <= 3) score += 30;\nif (d.areas && d.areas.length) score += 20;\nif (d.payment !== 'unknown') score += 10;\nif (form.Phone) score += 10;\n\nconst status = score >= 70 ? 'Hot' : score >= 40 ? 'Warm' : 'Cold';\nreturn [{ json: { ...form, ...d, areas: (d.areas || []).join(', '),\n  missing_info: (d.missing_info || []).join(', '), score, status,\n  received: new Date().toISOString() } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        576,
+        -48
+      ],
+      "id": "047e1a45-0c26-4f2f-b1c4-2b02a761f858",
+      "name": "Score Lead (Rules)"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1zEAuBGNluY35wF5ZhqcGSRIZQM_OZJSLXMiLNDpCRxk",
+          "mode": "list",
+          "cachedResultName": "Lead Log",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1zEAuBGNluY35wF5ZhqcGSRIZQM_OZJSLXMiLNDpCRxk/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1zEAuBGNluY35wF5ZhqcGSRIZQM_OZJSLXMiLNDpCRxk/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Received": "={{ $json.received }}",
+            "Name": "={{ $json.Name }}",
+            "Intent": "={{ $json.intent }}",
+            "Phone": "={{ $json.Phone }}",
+            "Areas": "={{ $json.areas }}",
+            "Budget AED": "={{ $json.budget_aed }}",
+            "Timeline": "={{ $json.timeline_months }}",
+            "Payment": "={{ $json.payment }}",
+            "Language": "={{ $json.language }}",
+            "Score": "={{ $json.score }}",
+            "Missing Info": "={{ $json.missing_info }}",
+            "Status": "={{ $json.status }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Received",
+              "displayName": "Received",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Intent",
+              "displayName": "Intent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Areas",
+              "displayName": "Areas",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Budget AED",
+              "displayName": "Budget AED",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Timeline",
+              "displayName": "Timeline",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Payment",
+              "displayName": "Payment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Language",
+              "displayName": "Language",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Score",
+              "displayName": "Score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Missing Info",
+              "displayName": "Missing Info",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Suggested Follow-up",
+              "displayName": "Suggested Follow-up",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        800,
+        -48
+      ],
+      "id": "46743f06-2b9e-494a-a84a-e3e735176ca0",
+      "name": "Save to Lead Log",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Q0yRSoicuJrdCEvf",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "d79787f5-5e3b-435d-ad7f-8de51138c609",
+              "leftValue": "={{ $('Score Lead (Rules)').item.json.status }}",
+              "rightValue": "=Hot",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1024,
+        -48
+      ],
+      "id": "e757a0a9-aee3-490a-b7fc-0930fffb9c5a",
+      "name": "Is Hot Lead?"
+    },
+    {
+      "parameters": {
+        "sendTo": "your-email@example.com",
+        "subject": "=🔥 Hot lead: {{ $('Score Lead (Rules)').item.json.Name }}",
+        "emailType": "text",
+        "message": "=New hot lead (score {{ $('Score Lead (Rules)').item.json.score }})\nName: {{ $('Score Lead (Rules)').item.json.Name }}\nPhone: {{ $('Score Lead (Rules)').item.json.Phone }}\nWants to: {{ $('Score Lead (Rules)').item.json.intent }} in {{ $('Score Lead (Rules)').item.json.areas }}\nBudget: AED {{ $('Score Lead (Rules)').item.json.budget_aed }}\nTimeline: {{ $('Score Lead (Rules)').item.json.timeline_months ? $('Score Lead (Rules)').item.json.timeline_months + ' months' : 'Not given' }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1248,
+        -48
+      ],
+      "id": "c7d2e7bd-b586-4eea-b54a-ddd66e300a9b",
+      "name": "Alert Agent by Email",
+      "webhookId": "8d471571-cd2e-44d5-9dec-a37f4f51ed1f",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "hc1F3RJPURax9iVp",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "AI reads, rules decide",
+        "height": 80,
+        "width": 150
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        656,
+        -144
+      ],
+      "id": "cf2af31f-21d7-48d3-99d0-34f688be18fe",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "Warm & Cold leads: logged only",
+        "height": 80,
+        "width": 150
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1072,
+        80
+      ],
+      "id": "66e17203-584f-4bb9-8c41-57a303b7e356",
+      "name": "Sticky Note1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI: Extract Lead Details",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Property Enquiry Form": {
+      "main": [
+        [
+          {
+            "node": "AI: Extract Lead Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI: Extract Lead Details": {
+      "main": [
+        [
+          {
+            "node": "Score Lead (Rules)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score Lead (Rules)": {
+      "main": [
+        [
+          {
+            "node": "Save to Lead Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Lead Log": {
+      "main": [
+        [
+          {
+            "node": "Is Hot Lead?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Hot Lead?": {
+      "main": [
+        [
+          {
+            "node": "Alert Agent by Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "a05a6ead-40b0-4381-84d6-866b29158f11",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "198541b38fa325a7d440a9e19af2bf577ab713d9067356cc142c865b456d8a63"
+  },
+  "nodeGroups": [],
+  "id": "oppKq13CD6lxeTlz",
+  "tags": []
+}
